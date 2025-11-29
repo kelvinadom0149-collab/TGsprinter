@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Runner</title>
+<style>
+* {
+margin: 0;
+padding: 0;
+box-sizing: border-box;
+}
+
+body {
+font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+color: white;
+overflow: hidden;
+}
+
+#gameContainer {
+width: 100vw;
+height: 100vh;
+display: flex;
+justify-content: center;
+align-items: center;
+position: relative;
+}
+
+.screen {
+text-align: center;
+padding: 20px;
+background: rgba(0, 0, 0, 0.8);
+border-radius: 15px;
+box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.hidden {
+display: none !important;
+}
+
+h1 {
+font-size: 2.5em;
+margin-bottom: 20px;
+text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+}
+
+h2 {
+font-size: 2em;
+margin-bottom: 15px;
+color: #ff6b6b;
+}
+
+button {
+background: #ff6b6b;
+color: white;
+border: none;
+padding: 15px 30px;
+font-size: 1.2em;
+border-radius: 25px;
+cursor: pointer;
+margin: 10px 5px;
+transition: all 0.3s ease;
+min-width: 150px;
+}
+
+button:hover {
+transform: scale(1.05);
+background: #ff5252;
+box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+}
+
+button.secondary {
+background: #4ECDC4;
+}
+
+button.secondary:hover {
+background: #45B7D1;
+}
+
+#gameCanvas {
+border: 2px solid #fff;
+border-radius: 10px;
+background: #87CEEB;
+touch-action: none;
+}
+
+#score, #highScore {
+font-size: 1.5em;
+margin: 10px 0;
+font-weight: bold;
+}
+
+#finalScore {
+font-size: 2em;
+margin: 20px 0;
+}
+
+.coin-display {
+position: absolute;
+top: 10px;
+left: 10px;
+font-size: 1.2em;
+color: gold;
+font-weight: bold;
+background: rgba(0,0,0,0.7);
+padding: 5px 10px;
+border-radius: 10px;
+}
+
+.powerup-display {
+position: absolute;
+top: 50px;
+left: 10px;
+font-size: 1em;
+color: white;
+background: rgba(0,0,0,0.7);
+padding: 5px 10px;
+border-radius: 10px;
+}
+
+.achievement-popup {
+position: fixed;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+background: rgba(0,0,0,0.95);
+padding: 20px;
+border-radius: 15px;
+border: 3px solid gold;
+z-index: 1000;
+text-align: center;
+box-shadow: 0 5px 25px rgba(255, 215, 0, 0.5);
+}
+
+.pause-button {
+position: absolute;
+top: 10px;
+right: 10px;
+background: rgba(255, 255, 255, 0.2);
+border: 2px solid white;
+color: white;
+padding: 10px 15px;
+border-radius: 50%;
+font-size: 1.5em;
+cursor: pointer;
+transition: all 0.3s ease;
+z-index: 100;
+}
+
+.pause-button:hover {
+background: rgba(255, 255, 255, 0.3);
+transform: scale(1.1);
+}
+
+.floating-text {
+position: absolute;
+color: gold;
+font-weight: bold;
+font-size: 1.2em;
+pointer-events: none;
+animation: floatUp 1s ease-out forwards;
+text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+}
+
+@keyframes floatUp {
+0% { transform: translateY(0); opacity: 1; }
+100% { transform: translateY(-50px); opacity: 0; }
+}
+
+.stats-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 10px;
+margin: 20px 0;
+text-align: left;
+}
+
+.stat-item {
+padding: 8px;
+background: rgba(255, 255, 255, 0.1);
+border-radius: 8px;
+}
+
+.menu-buttons {
+display: flex;
+flex-direction: column;
+gap: 10px;
+margin-top: 20px;
+}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+<!-- Start Screen -->
+<div id="startScreen" class="screen">
+<h1>🚀 Telegram Runner</h1>
+<p>Tap to jump over obstacles and collect coins!</p>
+<div class="stats-grid">
+<div class="stat-item">High Score: <span id="highScore">0</span></div>
+<div class="stat-item">Total Coins: <span id="totalCoins">0</span></div>
+<div class="stat-item">Games Played: <span id="gamesPlayed">0</span></div>
+<div class="stat-item">Best Combo: <span id="bestCombo">0</span></div>
+</div>
+<div class="menu-buttons">
+<button id="startButton">🎮 Start Game</button>
+<button id="howToPlayButton" class="secondary">❓ How to Play</button>
+</div>
+</div>
+
+<!-- How to Play Screen -->
+<div id="howToPlayScreen" class="screen hidden">
+<h2>How to Play</h2>
+<div style="text-align: left; margin: 20px 0;">
+<p>🎯 <strong>Objective:</strong> Run as far as possible while avoiding obstacles!</p>
+<p>👆 <strong>Controls:</strong> Tap anywhere to jump over obstacles</p>
+<p>💰 <strong>Coins:</strong> Collect gold coins for extra points</p>
+<p>⚡ <strong>Power-ups:</strong></p>
+<ul>
+<li>🛡️ Shield - Temporary invincibility</li>
+<li>🧲 Magnet - Attracts coins to you</li>
+<li>2x Points - Double your score</li>
+</ul>
+</div>
+<button id="backToMenuButton">← Back to Menu</button>
+</div>
+
+<!-- Game Screen -->
+<div id="gameScreen" class="screen hidden">
+<button id="pauseButton" class="pause-button" title="Pause Game">⏸️</button>
+<canvas id="gameCanvas" width="300" height="500"></canvas>
+<div id="score">Score: 0</div>
+<div id="coinDisplay" class="coin-display">Coins: 0</div>
+<div id="powerUpDisplay" class="powerup-display"></div>
+</div>
+
+<!-- Pause Screen -->
+<div id="pauseScreen" class="screen hidden">
+<h2>⏸️ Game Paused</h2>
+<div class="stats-grid">
+<div class="stat-item">Current Score: <span id="pauseScore">0</span></div>
+<div class="stat-item">Coins Collected: <span id="pauseCoins">0</span></div>
+<div class="stat-item">Game Speed: <span id="pauseSpeed">0</span></div>
+<div class="stat-item">Active Power-ups: <span id="pausePowerups">0</span></div>
+</div>
+<div class="menu-buttons">
+<button id="resumeButton">▶️ Resume Game</button>
+<button id="restartFromPauseButton" class="secondary">🔄 Restart Game</button>
+<button id="quitToMenuButton">🏠 Quit to Menu</button>
+</div>
+</div>
+
+<!-- Game Over Screen -->
+<div id="gameOverScreen" class="screen hidden">
+<h1>🎮 Game Over!</h1>
+<p id="finalScore">Score: 0</p>
+<div class="stats-grid">
+<div class="stat-item">Coins Earned: <span id="coinsEarned">0</span></div>
+<div class="stat-item">High Score: <span id="gameOverHighScore">0</span></div>
+<div class="stat-item">Total Play Time: <span id="totalPlayTime">0</span>s</div>
+<div class="stat-item">Best Combo: <span id="finalBestCombo">0</span></div>
+</div>
+<div class="menu-buttons">
+<button id="restartButton">🔄 Play Again</button>
+<button id="menuButton" class="secondary">🏠 Main Menu</button>
+</div>
+</div>
+</div>
+
+<script>
+// Enhanced Game Class with Menu System
+class TelegramRunner {
+constructor() {
+this.canvas = document.getElementById('gameCanvas');
+this.ctx = this.canvas.getContext('2d');
+this.tg = window.Telegram?.WebApp || null;
+
+// Initialize systems
+this.particleSystem = new ParticleSystem(this);
+this.economySystem = new EconomySystem(this);
+this.powerUpSystem = new PowerUpSystem(this);
+this.achievementSystem = new AchievementSystem(this);
+
+// Game state
+this.gameState = 'start';
+this.score = 0;
+this.scoreMultiplier = 1;
+this.highScore = parseInt(localStorage.getItem('telegramRunnerHighScore')) || 0;
+this.gamesPlayed = parseInt(localStorage.getItem('gamesPlayed')) || 0;
+this.totalPlayTime = parseInt(localStorage.getItem('totalPlayTime')) || 0;
+this.bestCombo = parseInt(localStorage.getItem('bestCombo')) || 0;
+this.currentCombo = 0;
+
+// Game elements
+this.player = {
+x: 50,
+y: 0,
+width: 30,
+height: 30,
+velocityY: 0,
+isJumping: false,
+gravity: 0.8,
+jumpPower: -15,
+groundY: 0,
+};
+
+this.obstacles = [];
+this.coins = [];
+this.powerUps = [];
+this.floatingTexts = [];
+this.groundHeight = 50;
+this.gameSpeed = 5;
+this.obstacleTimer = 0;
+this.obstacleFrequency = 120;
+this.jumpCount = 0;
+this.gameStartTime = 0;
+this.currentGameTime = 0;
+
+this.init();
+}
+
+init() {
+this.resizeCanvas();
+window.addEventListener('resize', () => this.resizeCanvas());
+
+if (this.tg) {
+this.tg.expand();
+if (this.tg.BackButton) this.tg.BackButton.hide();
+}
+
+// Event listeners for menu system
+this.setupEventListeners();
+this.updateDisplays();
+this.gameLoop();
+}
+
+setupEventListeners() {
+// Start and restart buttons
+document.getElementById('startButton').addEventListener('click', () => this.startGame());
+document.getElementById('restartButton').addEventListener('click', () => this.startGame());
+document.getElementById('restartFromPauseButton').addEventListener('click', () => this.startGame());
+
+// Menu navigation
+document.getElementById('menuButton').addEventListener('click', () => this.showStartMenu());
+document.getElementById('quitToMenuButton').addEventListener('click', () => this.showStartMenu());
+document.getElementById('howToPlayButton').addEventListener('click', () => this.showHowToPlay());
+document.getElementById('backToMenuButton').addEventListener('click', () => this.showStartMenu());
+
+// Pause system
+document.getElementById('pauseButton').addEventListener('click', () => this.pauseGame());
+document.getElementById('resumeButton').addEventListener('click', () => this.resumeGame());
+
+// Game controls
+this.canvas.addEventListener('click', () => this.handleInput());
+this.canvas.addEventListener('touchstart', (e) => {
+e.preventDefault();
+this.handleInput();
+});
+
+// Keyboard support for pause (ESC key)
+document.addEventListener('keydown', (e) => {
+if (e.key === 'Escape' || e.key === 'p') {
+if (this.gameState === 'playing') {
+this.pauseGame();
+} else if (this.gameState === 'paused') {
+this.resumeGame();
+}
+}
+});
+}
+
+showStartMenu() {
+this.gameState = 'start';
+this.updateMenuStats();
+this.hideAllScreens();
+document.getElementById('startScreen').classList.remove('hidden');
+}
+
+showHowToPlay() {
+this.hideAllScreens();
+document.getElementById('howToPlayScreen').classList.remove('hidden');
+}
+
+pauseGame() {
+if (this.gameState === 'playing') {
+this.gameState = 'paused';
+this.updatePauseStats();
+this.hideAllScreens();
+document.getElementById('pauseScreen').classList.remove('hidden');
+}
+}
+
+resumeGame() {
+if (this.gameState === 'paused') {
+this.gameState = 'playing';
+this.hideAllScreens();
+document.getElementById('gameScreen').classList.remove('hidden');
+}
+}
+
+updatePauseStats() {
+document.getElementById('pauseScore').textContent = this.score;
+document.getElementById('pauseCoins').textContent = this.economySystem.coinsThisGame;
+document.getElementById('pauseSpeed').textContent = this.gameSpeed.toFixed(1);
+document.getElementById('pausePowerups').textContent = this.powerUpSystem.activePowerUps.length;
+}
+
+updateMenuStats() {
+document.getElementById('highScore').textContent = this.highScore;
+document.getElementById('totalCoins').textContent = this.economySystem.totalCoins;
+document.getElementById('gamesPlayed').textContent = this.gamesPlayed;
+document.getElementById('bestCombo').textContent = this.bestCombo;
+}
+
+hideAllScreens() {
+const screens = ['startScreen', 'howToPlayScreen', 'gameScreen', 'pauseScreen', 'gameOverScreen'];
+screens.forEach(screen => {
+document.getElementById(screen).classList.add('hidden');
+});
+}
+
+startGame() {
+this.gamesPlayed++;
+localStorage.setItem('gamesPlayed', this.gamesPlayed);
+this.gameStartTime = Date.now();
+
+this.gameState = 'playing';
+this.score = 0;
+this.scoreMultiplier = 1;
+this.currentCombo = 0;
+this.obstacles = [];
+this.coins = [];
+this.powerUps = [];
+this.floatingTexts = [];
+this.powerUpSystem.activePowerUps = [];
+this.economySystem.coins = 0;
+this.economySystem.coinsThisGame = 0;
+this.jumpCount = 0;
+
+this.player.y = this.canvas.height - 100;
+this.player.velocityY = 0;
+this.player.isJumping = false;
+this.gameSpeed = 5;
+this.obstacleTimer = 0;
+
+this.hideAllScreens();
+document.getElementById('gameScreen').classList.remove('hidden');
+this.updateDisplays();
+}
+
+// ... (rest of the existing methods like handleInput, createFloatingText, updatePlayer, etc. remain the same)
+
+handleInput() {
+if (this.gameState === 'playing' && !this.player.isJumping) {
+this.player.velocityY = this.player.jumpPower;
+this.player.isJumping = true;
+this.jumpCount++;
+this.particleSystem.createEffect(this.player.x, this.player.y + this.player.height, '#FFFFFF', 5);
+}
+}
+
+createFloatingText(text, x, y, color = 'white') {
+this.floatingTexts.push({
+text: text,
+x: x,
+y: y,
+color: color,
+life: 60
+});
+}
+
+updateFloatingText() {
+for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+this.floatingTexts[i].y -= 1;
+this.floatingTexts[i].life--;
+if (this.floatingTexts[i].life <= 0) {
+this.floatingTexts.splice(i, 1);
+}
+}
+}
+
+updatePlayer() {
+this.player.velocityY += this.player.gravity;
+this.player.y += this.player.velocityY;
+
+const groundY = this.canvas.height - this.groundHeight - this.player.height;
+if (this.player.y > groundY) {
+this.player.y = groundY;
+this.player.velocityY = 0;
+this.player.isJumping = false;
+}
+}
+
+updateObstacles() {
+this.obstacleTimer++;
+
+if (this.obstacleTimer > this.obstacleFrequency) {
+this.obstacles.push({
+x: this.canvas.width,
+y: this.canvas.height - this.groundHeight - 40,
+width: 20 + Math.random() * 20,
+height: 30 + Math.random() * 20,
+type: 'block'
+});
+
+this.obstacleTimer = 0;
+this.obstacleFrequency = Math.max(60, this.obstacleFrequency - 0.5);
+}
+
+for (let i = this.obstacles.length - 1; i >= 0; i--) {
+const obstacle = this.obstacles[i];
+obstacle.x -= this.gameSpeed;
+
+if (obstacle.x + obstacle.width < 0) {
+this.obstacles.splice(i, 1);
+this.score += 1 * this.scoreMultiplier;
+this.currentCombo++;
+if (this.currentCombo > this.bestCombo) {
+this.bestCombo = this.currentCombo;
+localStorage.setItem('bestCombo', this.bestCombo);
+}
+this.updateDisplays();
+
+if (this.score % 10 === 0) {
+this.gameSpeed += 0.5;
+}
+}
+}
+}
+
+updateCoins() {
+this.economySystem.spawnCoin();
+
+for (let i = this.coins.length - 1; i >= 0; i--) {
+const coin = this.coins[i];
+coin.x -= this.gameSpeed;
+
+if (this.powerUpSystem.hasPowerUp('magnet')) {
+const dx = this.player.x - coin.x;
+const dy = (this.player.y + this.player.height/2) - coin.y;
+const dist = Math.sqrt(dx * dx + dy * dy);
+if (dist < 100) {
+coin.x += dx * 0.1;
+coin.y += dy * 0.1;
+}
+}
+
+if (this.rectIntersect(this.player, coin) && !coin.collected) {
+this.economySystem.collectCoin(coin);
+this.currentCombo++;
+if (this.currentCombo > this.bestCombo) {
+this.bestCombo = this.currentCombo;
+localStorage.setItem('bestCombo', this.bestCombo);
+}
+}
+
+if (coin.x + coin.width < 0 || coin.collected) {
+this.coins.splice(i, 1);
+}
+}
+}
+
+updatePowerUps() {
+this.powerUpSystem.spawnPowerUp();
+
+for (let i = this.powerUps.length - 1; i >= 0; i--) {
+const powerUp = this.powerUps[i];
+powerUp.x -= this.gameSpeed;
+
+if (this.rectIntersect(this.player, powerUp)) {
+this.powerUpSystem.collectPowerUp(powerUp);
+this.powerUps.splice(i, 1);
+} else if (powerUp.x + powerUp.width < 0) {
+this.powerUps.splice(i, 1);
+}
+}
+}
+
+checkCollisions() {
+if (this.powerUpSystem.hasPowerUp('shield')) return;
+
+const playerRect = {
+x: this.player.x,
+y: this.player.y,
+width: this.player.width,
+height: this.player.height
+};
+
+for (const obstacle of this.obstacles) {
+if (this.rectIntersect(playerRect, obstacle)) {
+this.currentCombo = 0;
+this.gameOver();
+return;
+}
+}
+}
+
+rectIntersect(rect1, rect2) {
+return rect1.x < rect2.x + rect2.width &&
+rect1.x + rect1.width > rect2.x &&
+rect1.y < rect2.y + rect2.height &&
+rect1.y + rect1.height > rect2.y;
+}
+
+gameOver() {
+this.gameState = 'gameOver';
+this.currentGameTime = Math.floor((Date.now() - this.gameStartTime) / 1000);
+this.totalPlayTime += this.currentGameTime;
+localStorage.setItem('totalPlayTime', this.totalPlayTime);
+
+if (this.score > this.highScore) {
+this.highScore = this.score;
+localStorage.setItem('telegramRunnerHighScore', this.highScore);
+}
+
+this.achievementSystem.checkAchievements();
+
+// Update game over screen
+document.getElementById('finalScore').textContent = `Score: ${this.score}`;
+document.getElementById('coinsEarned').textContent = this.economySystem.coinsThisGame;
+document.getElementById('gameOverHighScore').textContent = this.highScore;
+document.getElementById('totalPlayTime').textContent = this.totalPlayTime;
+document.getElementById('finalBestCombo').textContent = this.bestCombo;
+
+this.hideAllScreens();
+document.getElementById('gameOverScreen').classList.remove('hidden');
+
+if (this.tg && this.tg.HapticFeedback) {
+this.tg.HapticFeedback.impactOccurred('heavy');
+}
+}
+
+updateDisplays() {
+document.getElementById('score').textContent = `Score: ${this.score}`;
+document.getElementById('highScore').textContent = `High Score: ${this.highScore}`;
+document.getElementById('totalCoins').textContent = `Total Coins: ${this.economySystem.totalCoins}`;
+this.economySystem.updateDisplay();
+}
+
+draw() {
+// Clear canvas
+this.ctx.fillStyle = '#87CEEB';
+this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+// Draw background elements
+this.drawBackground();
+
+// Draw ground
+this.ctx.fillStyle = '#8B4513';
+this.ctx.fillRect(0, this.canvas.height - this.groundHeight, this.canvas.width, this.groundHeight);
+this.ctx.fillStyle = '#7CFC00';
+this.ctx.fillRect(0, this.canvas.height - this.groundHeight, this.canvas.width, 5);
+
+// Draw coins
+this.ctx.fillStyle = 'gold';
+this.coins.forEach(coin => {
+if (!coin.collected) {
+this.ctx.beginPath();
+this.ctx.arc(coin.x + coin.width/2, coin.y + coin.height/2, coin.width/2, 0, Math.PI * 2);
+this.ctx.fill();
+}
+});
+
+// Draw power-ups
+this.powerUps.forEach(powerUp => {
+this.ctx.fillStyle = powerUp.color;
+this.ctx.fillRect(powerUp.x, powerUp.y, powerUp.width, powerUp.height);
+});
+
+// Draw obstacles
+this.ctx.fillStyle = '#2E8B57';
+this.obstacles.forEach(obstacle => {
+this.ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+});
+
+// Draw player with shield effect
+if (this.powerUpSystem.hasPowerUp('shield')) {
+this.ctx.strokeStyle = '#FFD700';
+this.ctx.lineWidth = 3;
+this.ctx.beginPath();
+this.ctx.arc(this.player.x + this.player.width/2, this.player.y + this.player.height/2,
+Math.max(this.player.width, this.player.height)/2 + 5, 0, Math.PI * 2);
+this.ctx.stroke();
+}
+
+this.ctx.fillStyle = '#FF6B6B';
+this.ctx.fillRect(this.player.x, this.player.y, this.player.width, this.player.height);
+
+// Draw eyes
+this.ctx.fillStyle = 'white';
+this.ctx.fillRect(this.player.x + 20, this.player.y + 8, 4, 4);
+
+// Draw particles and floating text
+this.particleSystem.draw(this.ctx);
+this.drawFloatingText();
+}
+
+drawBackground() {
+// Simple clouds
+this.ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+this.ctx.fillRect(50 + (this.score * 0.5) % 100, 50, 40, 20);
+this.ctx.fillRect(200 + (this.score * 0.3) % 150, 80, 50, 25);
+this.ctx.fillRect(100 + (this.score * 0.7) % 200, 120, 35, 15);
+}
+
+resizeCanvas() {
+const maxWidth = Math.min(400, window.innerWidth - 40);
+this.canvas.width = maxWidth;
+this.canvas.height = 500;
+this.player.y = this.canvas.height - 100;
+}
+
+gameLoop() {
+if (this.gameState === 'playing') {
+this.updatePlayer();
+this.updateObstacles();
+this.updateCoins();
+this.draw();
+this.updatePowerUps();
+this.powerUpSystem.update();
+this.checkCollisions();
+this.achievementSystem.checkAchievements();
+requestAnimatiuonFrame(() => this.gameLoop());
+}
+
+this.updateFloatingText();
+this.particleSystem.update();
+this.draw();
+requestAnimationFrame(() => this.gameLoop());
+}
+}
+
+// ... (Keep all the existing utility systems: ParticleSystem, EconomySystem, PowerUpSystem, AchievementSystem)
+
+class ParticleSystem {
+constructor(game) {
+this.game = game;
+this.particles = [];
+}
+
+createEffect(x, y, color, count = 10) {
+for (let i = 0; i < count; i++) {
+this.particles.push({
+x: x,
+y: y,
+size: Math.random() * 3 + 1,
+speedX: (Math.random() - 0.5) * 4,
+speedY: Math.random() * -3 - 1,
+life: 30,
+color: color
+});
+}
+}
+
+update() {
+for (let i = this.particles.length - 1; i >= 0; i--) {
+const particle = this.particles[i];
+particle.x += particle.speedX;
+particle.y += particle.speedY;
+particle.life--;
+
+if (particle.life <= 0) {
+this.particles.splice(i, 1);
+}
+}
+}
+
+draw(ctx) {
+this.particles.forEach(particle => {
+ctx.fillStyle = particle.color;
+ctx.globalAlpha = particle.life / 30;
+ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+});
+ctx.globalAlpha = 1;
+}
+}
+
+class EconomySystem {
+constructor(game) {
+this.game = game;
+this.coins = 0;
+this.coinsThisGame = 0;
+this.totalCoins = parseInt(localStorage.getItem('totalCoins')) || 0;
+this.coinMultiplier = 1;
+}
+
+spawnCoin() {
+if (Math.random() < 0.03 && this.game.obstacles.length > 0) {
+this.game.coins.push({
+x: this.game.canvas.width,
+y: this.game.canvas.height - 120 + Math.random() * 50,
+width: 15,
+height: 15,
+value: 1,
+collected: false
+});
+}
+}
+
+collectCoin(coin) {
+coin.collected = true;
+this.coins += coin.value * this.coinMultiplier;
+this.coinsThisGame += coin.value * this.coinMultiplier;
+this.totalCoins += coin.value * this.coinMultiplier;
+localStorage.setItem('totalCoins', this.totalCoins);
+
+// Visual feedback
+this.game.createFloatingText('+1 coin', coin.x, coin.y, 'gold');
+this.game.particleSystem.createEffect(coin.x, coin.y, 'gold', 8);
+}
+
+updateDisplay() {
+document.getElementById('coinDisplay').textContent = `Coins: ${this.coins}`;
+}
+}
+
+class PowerUpSystem {
+constructor(game) {
+this.game = game;
+this.activePowerUps = [];
+this.powerUpTypes = {
+shield: {
+duration: 5000,
+effect: 'invincible',
+color: '#FFD700',
+text: '🛡️ Shield'
+},
+magnet: {
+duration: 7000,
+effect: 'attractCoins',
+color: '#FF4081',
+text: '🧲 Magnet'
+},
+doublePoints: {
+duration: 10000,
+effect: 'doubleScore',
+color: '#00BCD4',
+text: '2x Points'
+}
+};
+}
+
+spawnPowerUp() {
+if (Math.random() < 0.008 && this.game.obstacles.length > 0) {
+const types = Object.keys(this.powerUpTypes);
+const type = types[Math.floor(Math.random() * types.length)];
+
+this.game.powerUps.push({
+x: this.game.canvas.width,
+y: this.game.canvas.height - 150,
+width: 25,
+height: 25,
+type: type,
+color: this.powerUpTypes[type].color,
+...this.powerUpTypes[type]
+});
+}
+}
+
+collectPowerUp(powerUp) {
+this.activePowerUps.push({
+type: powerUp.type,
+endTime: Date.now() + powerUp.duration
+});
+
+this.game.createFloatingText(powerUp.text, powerUp.x, powerUp.y, powerUp.color);
+this.game.particleSystem.createEffect(powerUp.x, powerUp.y, powerUp.color, 15);
+
+// Apply immediate effects
+if (powerUp.type === 'doublePoints') {
+this.game.scoreMultiplier = 2;
+}
+}
+
+update() {
+const now = Date.now();
+for (let i = this.activePowerUps.length - 1; i >= 0; i--) {
+const powerUp = this.activePowerUps[i];
+if (now >= powerUp.endTime) {
+this.deactivatePowerUp(powerUp.type);
+this.activePowerUps.splice(i, 1);
+}
+}
+this.updateDisplay();
+}
+
+deactivatePowerUp(type) {
+if (type === 'doublePoints') {
+this.game.scoreMultiplier = 1;
+}
+}
+
+updateDisplay() {
+const display = document.getElementById('powerUpDisplay');
+if (this.activePowerUps.length > 0) {
+display.innerHTML = this.activePowerUps.map(p =>
+`<span style="color: ${this.powerUpTypes[p.type].color}">${this.powerUpTypes[p.type].text}</span>`
+).join(' ');
+} else {
+display.innerHTML = '';
+}
+}
+
+hasPowerUp(type) {
+return this.activePowerUps.some(p => p.type === type);
+}
+}
+
+class AchievementSystem {
+constructor(game) {
+this.game = game;
+this.achievements = {
+first_jump: { name: "First Leap!", desc: "Make your first jump", earned: false },
+score_50: { name: "Half Century", desc: "Score 50 points", earned: false },
+score_100: { name: "Centurion", desc: "Score 100 points", earned: false },
+coin_collector: { name: "Coin Collector", desc: "Collect 20 coins", earned: false },
+obstacle_dodger: { name: "Dodger", desc: "Dodge 50 obstacles", earned: false }
+};
+this.loadAchievements();
+}
+
+loadAchievements() {
+const saved = localStorage.getItem('achievements');
+if (saved) {
+this.achievements = JSON.parse(saved);
+}
+}
+
+checkAchievements() {
+if (this.game.score >= 50 && !this.achievements.score_50.earned) {
+this.unlockAchievement('score_50');
+}
+if (this.game.score >= 100 && !this.achievements.score_100.earned) {
+this.unlockAchievement('score_100');
+}
+if (this.game.economySystem.coinsThisGame >= 20 && !this.achievements.coin_collector.earned) {
+this.unlockAchievement('coin_collector');
+}
+if (this.game.score >= 50 && !this.achievements.obstacle_dodger.earned) {
+this.unlockAchievement('obstacle_dodger');
+}
+}
+
+unlockAchievement(achievementId) {
+this.achievements[achievementId].earned = true;
+this.showAchievementPopup(this.achievements[achievementId].name);
+localStorage.setItem('achievements', JSON.stringify(this.achievements));
+}
+
+showAchievementPopup(name) {
+const popup = document.createElement('div');
+popup.className = 'achievement-popup';
+popup.innerHTML = `
+<h3>🏆 Achievement Unlocked!</h3>
+<p>${name}</p>
+`;
+document.body.appendChild(popup);
+
+setTimeout(() => {
+popup.remove();
+}, 3000);
+}
+}
+
+// Initialize game
+document.addEventListener('DOMContentLoaded', () => {
+new TelegramRunner();
+});
+</script>
+</body>
+</html>
